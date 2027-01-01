@@ -56,9 +56,25 @@ class Devices(private val prefs: Prefs) {
             if (!u.startsWith("http://") && !u.startsWith("https://")) u = "http://$u"
             // address without a port: the default opencode serve port
             val hostPart = u.substringAfter("://").substringBefore('/')
-            if (!hostPart.contains(':') && u.startsWith("http://")) u = u.replaceFirst(hostPart, "$hostPart:4096")
+            if (!hasPort(hostPart) && u.startsWith("http://")) {
+                // a bare IPv6 address (no brackets) gets them, so its colons can't be taken for a port
+                val bare = !hostPart.startsWith("[") && hostPart.count { it == ':' } > 1
+                val fixed = (if (bare) "[$hostPart]" else hostPart) + ":4096"
+                val at = u.indexOf(hostPart, startIndex = u.indexOf("://") + 3)
+                u = u.substring(0, at) + fixed + u.substring(at + hostPart.length)
+            }
             return u
         }
-        fun host(url: String) = url.substringAfter("://").substringBefore('/').substringBefore(':')
+
+        /** "[::1]:4096" and "192.168.0.5:4096" have a port; "[::1]" and "::1" (an IPv6 address) don't. */
+        private fun hasPort(hostPart: String): Boolean =
+            if (hostPart.startsWith("[")) hostPart.contains("]:") else hostPart.count { it == ':' } == 1
+
+        /** The host without the port, and without the brackets of an IPv6 address. */
+        fun host(url: String): String {
+            val hostPart = url.substringAfter("://").substringBefore('/')
+            return if (hostPart.startsWith("[")) hostPart.substringAfter('[').substringBefore(']')
+            else hostPart.substringBefore(':')
+        }
     }
 }
