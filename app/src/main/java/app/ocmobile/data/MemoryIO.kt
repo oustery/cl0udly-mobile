@@ -79,12 +79,14 @@ object MemoryIO {
         } + "\n")
     }
 
+    /** Entries that would land outside [to] are skipped. The check needs the separator: "sync-memory-x" starts with "sync-memory". */
     fun unzip(input: InputStream, to: File) {
+        val root = to.canonicalFile
         ZipInputStream(input).use { z ->
             var e = z.nextEntry
             while (e != null) {
-                val f = File(to, e.name)
-                if (!e.isDirectory && f.canonicalPath.startsWith(to.canonicalPath)) { f.parentFile?.mkdirs(); f.outputStream().use { z.copyTo(it) } }
+                val f = File(root, e.name).canonicalFile
+                if (!e.isDirectory && f.path.startsWith(root.path + File.separator)) { f.parentFile?.mkdirs(); f.outputStream().use { z.copyTo(it) } }
                 e = z.nextEntry
             }
         }

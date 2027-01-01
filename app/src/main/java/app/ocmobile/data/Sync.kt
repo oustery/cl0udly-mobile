@@ -87,7 +87,7 @@ object Sync {
 
     /** One computer: null when it isn't there, otherwise how many chats moved. */
     private suspend fun syncWith(d: Device): Int? {
-        val url = okhttp3.HttpUrl.Builder().scheme("http").host(d.url.toHttpHost()).port(d.url.toPort() + 1).build().toString().trimEnd('/')
+        val url = computerUrl(d)
         val info = runCatching { JsonObjectOf(get("$url/sync/info", d.password)) }.getOrNull() ?: return null
         val theirChats = (info["chats"] as? JsonPrimitive)?.content ?: return null
         val here = "http://127.0.0.1:${prefs.serverPort}" to prefs.serverPassword
@@ -185,6 +185,16 @@ object Sync {
 
     private fun JsonObjectOf(text: String) = app.ocmobile.api.OcJson.parseToJsonElement(text) as JsonObject
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
-    private fun String.toHttpHost() = removePrefix("http://").removePrefix("https://").substringBefore('/').substringBeforeLast(':')
-    private fun String.toPort() = removePrefix("http://").removePrefix("https://").substringBefore('/').substringAfterLast(':', "").toIntOrNull() ?: 4096
+}
+
+/**
+ * Where a computer's sync server is: the scheme of its address (https stays https, never downgraded to http),
+ * on the port after the server's own. The address is normalized (it always has a port) by [Devices.normalize].
+ */
+internal fun computerUrl(d: Device): String {
+    val scheme = if (d.url.startsWith("https://")) "https" else "http"
+    val hostPort = d.url.removePrefix("http://").removePrefix("https://").substringBefore('/')
+    val host = hostPort.substringBeforeLast(':')
+    val port = hostPort.substringAfterLast(':', "").toIntOrNull() ?: 4096
+    return okhttp3.HttpUrl.Builder().scheme(scheme).host(host).port(port + 1).build().toString().trimEnd('/')
 }
