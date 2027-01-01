@@ -1,4 +1,5 @@
-# Release on tag: v0.0.1-beta-3 → build the APK, sign it with the same key as earlier versions, publish to Releases.
+# Release on tag: v0.0.1-beta-3 → build two ABIs, sign with the same key as earlier versions, publish to Releases.
+# Called by auto-release.yml (workflow_call), or run by hand / by pushing a v* tag.
 name: Release
 
 on:
@@ -7,8 +8,14 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag to release, e.g. v0.0.1-beta-3"
+        description: "Tag to release, e.g. v0.0.5-beta-4"
         required: true
+  workflow_call:
+    inputs:
+      tag:
+        description: "Tag to release, e.g. v0.0.5-beta-4"
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -17,11 +24,11 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     env:
-      TAG: ${{ github.event.inputs.tag || github.ref_name }}
+      TAG: ${{ inputs.tag || github.event.inputs.tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
+          ref: ${{ inputs.tag || github.event.inputs.tag || github.ref }}
 
       - uses: actions/setup-java@v4
         with:
@@ -31,13 +38,17 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       # Signing key from a secret: without the same key the update will not install over the existing app.
+      # No secret in a fork? release is signed with the debug key in app/build.gradle.kts, so Gradle can create it.
       - name: Signing key
         env:
           KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
         run: |
-          test -n "$KEYSTORE_B64" || { echo "SIGNING_KEYSTORE_B64 secret is missing"; exit 1; }
-          mkdir -p ~/.android
-          echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+          if [ -n "$KEYSTORE_B64" ]; then
+            mkdir -p ~/.android
+            echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+          else
+            echo "SIGNING_KEYSTORE_B64 is not set; release will be signed with the debug key"
+          fi
 
       - name: Build
         run: |

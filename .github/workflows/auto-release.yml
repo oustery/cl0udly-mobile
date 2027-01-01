@@ -1,0 +1,110 @@
+# Auto release: on push to main (or by hand) compute the next v* tag, bump versionCode/versionName,
+# commit the bump to main, push the tag and call Release (two ABIs) via workflow_call.
+# A tag pushed with GITHUB_TOKEN does not start Release by itself, hence the explicit call.
+# To skip a push: put [skip release] in the commit message.
+name: Auto release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Exact tag to release, e.g. v0.0.5-beta-4 (empty = next beta)"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-release
+  cancel-in-progress: false
+
+jobs:
+  auto-release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.bump.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Next tag and version bump
+        id: bump
+        env:
+          TAG_INPUT: ${{ inputs.tag }}
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "push" ]; then
+            case "$HEAD_MESSAGE" in
+              *"[skip release]"*|*"[skip ci]"*) echo "Skipping release for this push"; echo "tag=" >> "$GITHUB_OUTPUT"; exit 0 ;;
+            esac
+          fi
+          git fetch --tags --force
+          FILE=app/build.gradle.kts
+          VERSION_CODE=$(grep -E '^[[:space:]]*versionCode[[:space:]]*=' "$FILE" | head -1 | sed -E 's/.*=[[:space:]]*([0-9]+).*/\1/')
+          VERSION_NAME=$(grep -E '^[[:space:]]*versionName[[:space:]]*=' "$FILE" | head -1 | sed -E 's/.*=[[:space:]]*"([^"]+)".*/\1/')
+          test -n "$VERSION_CODE" && test -n "$VERSION_NAME"
+          NEXT_CODE=$((VERSION_CODE + 1))
+
+          version_from_tag() {
+            local t="$1"
+            if [[ "$t" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)-beta-([0-9]+)\.([0-9]+)$ ]]; then
+              echo "${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]} beta-${BASH_REMATCH[4]} fix-${BASH_REMATCH[5]}"
+            elif [[ "$t" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)-beta-([0-9]+)$ ]]; then
+              echo "${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]} beta-${BASH_REMATCH[4]}"
+            elif [[ "$t" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+              echo "${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
+            else
+              echo "unsupported tag: $t" >&2; exit 1
+            fi
+          }
+
+          if [ -n "$TAG_INPUT" ]; then
+            NEXT_TAG="$TAG_INPUT"
+            NEXT_VERSION_NAME=$(version_from_tag "$NEXT_TAG")
+            if git rev-parse -q --verify "refs/tags/$NEXT_TAG" >/dev/null; then
+              echo "Tag $NEXT_TAG already exists; releasing it without a version bump"
+              echo "tag=$NEXT_TAG" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          else
+            if [[ "$VERSION_NAME" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)[[:space:]]+beta-([0-9]+)([[:space:]]+fix-([0-9]+))?$ ]]; then
+              MAJOR=${BASH_REMATCH[1]}; MINOR=${BASH_REMATCH[2]}; PATCH=${BASH_REMATCH[3]}; BETA=$((BASH_REMATCH[4] + 1))
+            elif [[ "$VERSION_NAME" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)[[:space:]]+beta-([0-9]+)\.([0-9]+)$ ]]; then
+              MAJOR=${BASH_REMATCH[1]}; MINOR=${BASH_REMATCH[2]}; PATCH=${BASH_REMATCH[3]}; BETA=$((BASH_REMATCH[4] + 1))
+            elif [[ "$VERSION_NAME" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+              MAJOR=${BASH_REMATCH[1]}; MINOR=${BASH_REMATCH[2]}; PATCH=${BASH_REMATCH[3]}; BETA=1
+            else
+              echo "unsupported versionName: $VERSION_NAME" >&2; exit 1
+            fi
+            NEXT_TAG="v${MAJOR}.${MINOR}.${PATCH}-beta-${BETA}"
+            NEXT_VERSION_NAME="${MAJOR}.${MINOR}.${PATCH} beta-${BETA}"
+            while git rev-parse -q --verify "refs/tags/$NEXT_TAG" >/dev/null; do
+              BETA=$((BETA + 1))
+              NEXT_TAG="v${MAJOR}.${MINOR}.${PATCH}-beta-${BETA}"
+              NEXT_VERSION_NAME="${MAJOR}.${MINOR}.${PATCH} beta-${BETA}"
+            done
+          fi
+
+          sed -i -E "s/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*[0-9]+/versionCode = $NEXT_CODE/" "$FILE"
+          sed -i -E "s/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*\"[^\"]+\"/versionName = \"$NEXT_VERSION_NAME\"/" "$FILE"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$FILE"
+          git commit -m "Bump version to $NEXT_TAG [skip ci]"
+          git push origin HEAD:main
+          git tag -a "$NEXT_TAG" -m "cl0udly $NEXT_TAG"
+          git push origin "$NEXT_TAG"
+          echo "tag=$NEXT_TAG" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: auto-release
+    if: needs.auto-release.outputs.tag != ''
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.auto-release.outputs.tag }}

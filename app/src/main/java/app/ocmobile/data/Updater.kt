@@ -38,7 +38,8 @@ object Updater {
     const val REPO = "mistqkw/cl0udly-mobile"
     private const val EVERY_MS = 60 * 60 * 1000L
 
-    data class Release(val tag: String, val name: String, val notes: String, val apkUrl: String, val size: Long, val page: String)
+    /** [sha256]: the APK's checksum from GitHub (null from the feed, which has none); a download that differs is refused. */
+    data class Release(val tag: String, val name: String, val notes: String, val apkUrl: String, val size: Long, val page: String, val sha256: String? = null)
 
     sealed interface State {
         data object Idle : State
@@ -88,19 +89,27 @@ object Updater {
             if (!r.isSuccessful) error("GitHub answered HTTP ${r.code}")
             r.body.string()
         }
+        return parseReleases(body, android.os.Build.SUPPORTED_64_BIT_ABIS.isNotEmpty())
+    }
+
+    /** The REST answer: the main APK of each release with its checksum. [is64]: a 64-bit phone can install the main APK. */
+    internal fun parseReleases(body: String, is64: Boolean): Release? {
+        if (!is64) return null
         return Json.parseToJsonElement(body).jsonArray.mapNotNull { e ->
             val o = e.jsonObject
             if (o["draft"]?.jsonPrimitive?.boolean == true) return@mapNotNull null
             // the main APK only: never a "-armv7" one. 32-bit phones update by hand (their build is zipped in releases)
-            if (android.os.Build.SUPPORTED_64_BIT_ABIS.isEmpty()) return@mapNotNull null
             val apk = (o["assets"] as? JsonArray)?.map { it.jsonObject }
                 ?.firstOrNull { val n = it.str("name"); n.endsWith(".apk") && !n.contains("-armv7") } ?: return@mapNotNull null
             Release(
                 tag = o.str("tag_name"), name = o.str("name").ifBlank { o.str("tag_name") }, notes = o.str("body"),
                 apkUrl = apk.str("browser_download_url"), size = apk["size"]?.jsonPrimitive?.long ?: 0, page = o.str("html_url"),
+                sha256 = apk.str("digest").removePrefix("sha256:").takeIf { SHA256.matches(it) },
             )
         }.maxWithOrNull { a, b -> compare(a.tag, b.tag) }
     }
+
+    private val SHA256 = Regex("[0-9a-f]{64}")
 
     /**
      * The releases feed is a plain page with no such limit. It has no file list, so the APK is the one the
@@ -113,6 +122,11 @@ object Updater {
             if (!r.isSuccessful) error("GitHub answered HTTP ${r.code}")
             r.body.string()
         }
+        return parseFeed(xml)
+    }
+
+    /** The releases feed (Atom): tag, title and notes. It has no checksum, so the download is not checked against one. */
+    internal fun parseFeed(xml: String): Release? {
         return Regex("<entry>(.*?)</entry>", RegexOption.DOT_MATCHES_ALL).findAll(xml).mapNotNull { m ->
             val e = m.groupValues[1]
             val tag = Regex("/releases/tag/([^\"]+)\"").find(e)?.groupValues?.get(1) ?: return@mapNotNull null
@@ -171,7 +185,7 @@ object Updater {
                 val apk = File(app.cacheDir, "updates/${r.tag}.apk")
                 withContext(Dispatchers.IO) {
                     File(app.cacheDir, "updates").listFiles()?.filter { it.name != apk.name && it.name != apk.name + ".part" }?.forEach { it.delete() }
-                    Downloader.fetch(r.apkUrl, apk, null) { done, total ->
+                    Downloader.fetch(r.apkUrl, apk, r.sha256) { done, total ->
                         state.value = State.Downloading(r, if (total > 0) done.toFloat() / total else 0f)
                     }
                     if (r.size > 0 && apk.length() != r.size) { apk.delete(); error("The download was cut short, try again") }
