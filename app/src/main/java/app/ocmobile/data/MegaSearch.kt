@@ -101,7 +101,7 @@ object MegaSearch {
             watch(r)
             return prep(text)
         }
-        if (internal || run!!.phase == Phase.Report) return prep(text)
+        if (internal || run.phase == Phase.Report) return prep(text)
         if (run.phase == Phase.Paused) resume(run)
         return prep("The user adds a hint while you search: $text") // i18n-ignore
     }
@@ -327,7 +327,7 @@ object MegaSearch {
                 else null
                 out += Site(
                     p.id, url, host, query, status == "running" || status == "pending", status == "error", found,
-                    st?.str("title")?.takeIf { it.isNotBlank() && !it.startsWith("http") }, MegaGeo.locate(host), start,
+                    st.str("title")?.takeIf { it.isNotBlank() && !it.startsWith("http") }, MegaGeo.locate(host), start,
                 )
             }
         }

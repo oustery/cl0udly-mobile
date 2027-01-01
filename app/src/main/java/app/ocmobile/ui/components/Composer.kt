@@ -411,7 +411,7 @@ fun ComposerHost(
             val bg = when { ready -> readyCol ?: c.text; voice -> sendCol ?: if (look == "claude") c.text else c.border; else -> c.border }
             Box(
                 Modifier.size(44.dp).clip(CircleShape).background(bg)
-                    .tap(enabled = ready || voice) { if (voice) { haptic(); onVoice?.invoke() } else if (busy && !state.canSend) { haptic(); onStop() } else { app.ocmobile.data.Haptics.send(); onSend() } },
+                    .tap(enabled = ready || voice) { if (voice) { haptic(); onVoice.invoke() } else if (busy && !state.canSend) { haptic(); onStop() } else { app.ocmobile.data.Haptics.send(); onSend() } },
                 contentAlignment = Alignment.Center,
             ) {
                 Ico(if (voice) Ic.Waveform else if (busy && !state.canSend) Ic.Stop else Ic.ArrowUp, tint = if (ready) (if (readyCol != null) androidx.compose.ui.graphics.Color.White else c.bg) else if (voice && sendCol != null) androidx.compose.ui.graphics.Color.White else if (voice && look == "claude") c.bg else c.text, size = 20.dp)
@@ -494,7 +494,7 @@ fun ComposerHost(
             else null
             Box(
                 Modifier.size(40.dp).graphicsLayer { alpha = pulse?.value ?: 1f }.clip(Oc.pill).background(sendBg)
-                    .tap(enabled = ready || voice) { if (voice) { haptic(); onVoice?.invoke() } else if (busy && !state.canSend) { haptic(); onStop() } else { app.ocmobile.data.Haptics.send(); onSend() } },
+                    .tap(enabled = ready || voice) { if (voice) { haptic(); onVoice.invoke() } else if (busy && !state.canSend) { haptic(); onStop() } else { app.ocmobile.data.Haptics.send(); onSend() } },
                 contentAlignment = Alignment.Center,
             ) {
                 androidx.compose.animation.AnimatedContent(
@@ -934,7 +934,7 @@ private fun CloudSend(ready: Boolean, stopping: Boolean, readyCol: androidx.comp
     val arrowInk = if (ready && readyCol != null) androidx.compose.ui.graphics.Color.White else if (ready) c.bg else c.text
     Box(
         Modifier.size(40.dp).clip(CircleShape).background(fill)
-            .tap(enabled = ready || talk) { if (talk) voice?.invoke() else onClick() },
+            .tap(enabled = ready || talk) { if (talk) voice.invoke() else onClick() },
         contentAlignment = Alignment.Center,
     ) {
         androidx.compose.animation.AnimatedContent(

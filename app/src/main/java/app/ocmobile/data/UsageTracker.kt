@@ -125,7 +125,7 @@ class UsageTracker(
             var unanswered = false
             fun get(url: String, vararg headers: Pair<String, String>): JsonObject? = runCatching {
                 val req = okhttp3.Request.Builder().url(url).header("User-Agent", "cl0udly").apply { headers.forEach { (k, v) -> header(k, v) } }.build()
-                api.http.newCall(req).execute().use { if (it.code == 429 || it.code >= 500) unanswered = true; if (it.isSuccessful) it.body?.string() else null }?.let { OcJson.parseToJsonElement(it) as? JsonObject }
+                api.http.newCall(req).execute().use { if (it.code == 429 || it.code >= 500) unanswered = true; if (it.isSuccessful) it.body.string() else null }?.let { OcJson.parseToJsonElement(it) as? JsonObject }
             }.onFailure { unanswered = true }.getOrNull()
             fun iso(t: String?) = t?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() }
             val read = System.currentTimeMillis()

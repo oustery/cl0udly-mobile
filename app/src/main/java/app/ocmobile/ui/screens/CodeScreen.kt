@@ -239,7 +239,7 @@ private fun SessionCard(s: Session, status: String?, needInput: Set<String>, que
 fun shortAgo(ms: Long): String {
     if (ms <= 0) return ""
     val d = (System.currentTimeMillis() - ms) / 1000
-    val lang = app.ocmobile.data.I18n.lang.let { if (it == "system") java.util.Locale.getDefault() else java.util.Locale(it) }
+    val lang = app.ocmobile.data.I18n.lang.let { if (it == "system") java.util.Locale.getDefault() else java.util.Locale.forLanguageTag(it) }
     return when {
         d < 60 -> "now"
         d < 3600 -> "${d / 60}m"

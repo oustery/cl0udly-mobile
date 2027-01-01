@@ -48,7 +48,7 @@ private fun sentAt(ms: Long): String? {
     val date = when (days) {
         0L -> app.ocmobile.data.I18n.t("Today")
         1L -> app.ocmobile.data.I18n.t("Yesterday")
-        else -> java.text.SimpleDateFormat("d MMM", app.ocmobile.data.I18n.lang.let { if (it == "system") java.util.Locale.getDefault() else java.util.Locale(it) }).format(java.util.Date(ms))
+        else -> java.text.SimpleDateFormat("d MMM", app.ocmobile.data.I18n.lang.let { if (it == "system") java.util.Locale.getDefault() else java.util.Locale.forLanguageTag(it) }).format(java.util.Date(ms))
     }
     return "$date, $time"
 }

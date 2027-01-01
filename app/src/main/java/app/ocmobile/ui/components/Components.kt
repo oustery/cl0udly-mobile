@@ -455,7 +455,7 @@ fun SettingsRow(
             Txt(title, size = 17.sp, color = titleColor, maxLines = if (!almost) Int.MAX_VALUE else if (trailing != null) 2 else 1)
             if (subtitle != null && !asValue) Txt(subtitle, size = 14.sp, color = c.textDim, modifier = Modifier.padding(top = 2.dp), maxLines = if (!almost) Int.MAX_VALUE else if (trailing != null) 3 else 1)
         }
-        if (asValue) { Spacer(Modifier.width(12.dp)); Txt(subtitle!!, size = 16.sp, color = c.textDim, maxLines = 1) }
+        if (asValue) { Spacer(Modifier.width(12.dp)); Txt(subtitle, size = 16.sp, color = c.textDim, maxLines = 1) }
         if (trailing != null) { Spacer(Modifier.width(12.dp)); trailing() }
         // in cl0udly every row that opens something says so with a chevron
         if (chevron && !almost) Ico(Ic.ChevronRight, tint = c.textDim, size = 22.dp)

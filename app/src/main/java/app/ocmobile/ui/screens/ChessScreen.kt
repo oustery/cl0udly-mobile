@@ -650,7 +650,7 @@ private fun HistoryRow(g: ChessEntry, now: Boolean, onOpen: () -> Unit, onDelete
                 Spacer(Modifier.width(8.dp))
                 Txt(I18n.t("%d moves").format((g.moves.size + 1) / 2), size = 13.sp, color = c.textDim, raw = true)
             }
-            Txt(java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale(I18n.code)).format(java.util.Date(g.updated)), size = 12.sp, color = c.textDim, raw = true)
+            Txt(java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale.forLanguageTag(I18n.code)).format(java.util.Date(g.updated)), size = 12.sp, color = c.textDim, raw = true)
         }
         if (sure) Box(Modifier.clip(Oc.round(10.dp)).background(c.danger).tap { onDelete() }.padding(horizontal = 12.dp, vertical = 8.dp)) {
             Txt("Delete", size = 13.sp, color = Color.White, weight = FontWeight.Medium)

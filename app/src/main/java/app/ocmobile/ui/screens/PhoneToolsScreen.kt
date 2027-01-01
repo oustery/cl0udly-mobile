@@ -154,8 +154,8 @@ private fun PhoneControlRows() {
                 else -> "Off"
             },
             onClick = when (state) {
-                PhoneControl.State.Missing -> ({ ctx.openLink("https://shizuku.rikka.app/download/"); Unit })
-                PhoneControl.State.Stopped -> ({ ctx.packageManager.getLaunchIntentForPackage(PhoneControl.MANAGER)?.let { ctx.openIn(it) }; Unit })
+                PhoneControl.State.Missing -> ({ ctx.openLink("https://shizuku.rikka.app/download/") })
+                PhoneControl.State.Stopped -> ({ ctx.packageManager.getLaunchIntentForPackage(PhoneControl.MANAGER)?.let { ctx.openIn(it) } })
                 PhoneControl.State.NotAllowed -> ({ PhoneControl.askPermission() })
                 PhoneControl.State.Ready -> null
             },

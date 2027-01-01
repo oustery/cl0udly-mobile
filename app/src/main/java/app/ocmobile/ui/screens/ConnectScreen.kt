@@ -129,7 +129,7 @@ fun ConnectScreen(providerId: String, nav: Nav) {
         }
     } else {
         LaunchedEffect(Unit) { open(fp.url) }
-        app.ocmobile.ui.components.OnClipboard { text -> fp.keyRegex?.find(text)?.let { acceptKey(it.value) } }
+        app.ocmobile.ui.components.OnClipboard { text -> fp.keyRegex.find(text)?.let { acceptKey(it.value) } }
     }
 
     Box(Modifier.fillMaxSize().screenBackdrop("ConnectScreen1")) {

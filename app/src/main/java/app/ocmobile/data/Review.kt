@@ -40,9 +40,9 @@ object Review {
             when {
                 l.startsWith("@@") -> { cur?.let { hunks += it }; cur = mutableListOf<String>() to mutableListOf() }
                 cur == null || l.startsWith("+++") || l.startsWith("---") || l.startsWith("\\") -> {}
-                l.startsWith("+") -> cur!!.first += l.substring(1)
-                l.startsWith("-") -> cur!!.second += l.substring(1)
-                else -> { val t = if (l.startsWith(" ")) l.substring(1) else l; cur!!.first += t; cur!!.second += t }
+                l.startsWith("+") -> cur.first += l.substring(1)
+                l.startsWith("-") -> cur.second += l.substring(1)
+                else -> { val t = if (l.startsWith(" ")) l.substring(1) else l; cur.first += t; cur.second += t }
             }
         }
         cur?.let { hunks += it }

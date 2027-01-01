@@ -84,7 +84,7 @@ fun SetupScreen(rt: RuntimeState) {
             Heading(if (failed) "Setup stopped" else "Setting up your cloud", size = 34.sp)
             Spacer(Modifier.height(10.dp))
             Txt(
-                if (failed) (rt as RuntimeState.InstallFailed).message
+                if (failed) rt.message
                 else "Ubuntu and OpenCode go inside the app, once. About 110 MB, so Wi-Fi is better.",
                 size = 18.sp, color = if (failed) c.danger else c.textDim, lineHeight = 25.sp,
             )

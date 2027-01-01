@@ -142,7 +142,7 @@ object ToolCallFix {
                     if (id == null) { m["id"] = JsonPrimitive(held?.first ?: ("call_" + key.replace(':', '_') + "_" + System.nanoTime().toString(36))); changed = true }
                     if ((m["type"] as? JsonPrimitive)?.content != "function") { m["type"] = JsonPrimitive("function"); changed = true }
                     if (held != null && held.second.isNotEmpty()) {
-                        m["function"] = JsonObject(fn!! + ("arguments" to JsonPrimitive(held.second + args))); changed = true
+                        m["function"] = JsonObject(fn + ("arguments" to JsonPrimitive(held.second + args))); changed = true
                     }
                     JsonObject(m)
                 }
