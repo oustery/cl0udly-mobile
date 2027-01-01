@@ -59,7 +59,8 @@ object ToolCallFix {
             out.write("HTTP/1.1 ${r.code} OK\r\nContent-Type: $type\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n".toByteArray())
             out.flush()
             val src = r.body.source()
-            if (!type.contains("event-stream")) { out.write(src.readByteArray()); out.flush(); return }
+            // copied through as it comes: a long answer was held in memory whole before
+            if (!type.contains("event-stream")) { r.body.byteStream().copyTo(out, 1 shl 16); out.flush(); return }
             val stream = Stream()
             while (true) {
                 val line = src.readUtf8Line() ?: break

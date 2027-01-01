@@ -48,6 +48,9 @@ internal fun merge(base: JsonObject, patch: JsonObject): JsonObject = JsonObject
     if (v is JsonObject && b is JsonObject) merge(b, v) else v
 })
 
+/** An id or a name put into a request path: its slashes, question marks and hashes are escaped, so it can't change the route. */
+internal fun seg(s: String): String = java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+
 /** REST API client for the local `opencode serve` (OpenCode 1.x). */
 class OpenCodeApi(private val prefs: Prefs) {
     val baseUrl get() = Graph.devices.active()?.url ?: "http://127.0.0.1:${prefs.serverPort}"
@@ -212,53 +215,53 @@ class OpenCodeApi(private val prefs: Prefs) {
     }
 
     suspend fun getSession(id: String, directory: String?): Session =
-        OcJson.decodeFromJsonElement(Session.serializer(), call("GET", "/session/$id", dir(directory))!!)
+        OcJson.decodeFromJsonElement(Session.serializer(), call("GET", "/session/${seg(id)}", dir(directory))!!)
 
     suspend fun renameSession(id: String, directory: String?, title: String) {
-        call("PATCH", "/session/$id", dir(directory), buildJsonObject { put("title", title) })
+        call("PATCH", "/session/${seg(id)}", dir(directory), buildJsonObject { put("title", title) })
     }
 
     suspend fun archiveSession(id: String, directory: String?) {
-        call("PATCH", "/session/$id", dir(directory), buildJsonObject { putJsonObject("time") { put("archived", System.currentTimeMillis()) } })
+        call("PATCH", "/session/${seg(id)}", dir(directory), buildJsonObject { putJsonObject("time") { put("archived", System.currentTimeMillis()) } })
     }
 
     suspend fun setSessionPermission(id: String, directory: String?, rules: JsonArray) {
-        call("PATCH", "/session/$id", dir(directory), buildJsonObject { put("permission", rules) })
+        call("PATCH", "/session/${seg(id)}", dir(directory), buildJsonObject { put("permission", rules) })
     }
 
-    suspend fun deleteSession(id: String, directory: String?) { call("DELETE", "/session/$id", dir(directory)) }
+    suspend fun deleteSession(id: String, directory: String?) { call("DELETE", "/session/${seg(id)}", dir(directory)) }
 
     suspend fun forkSession(id: String, directory: String?, messageID: String?): Session =
         OcJson.decodeFromJsonElement(
             Session.serializer(),
-            call("POST", "/session/$id/fork", dir(directory), buildJsonObject { messageID?.let { put("messageID", it) } })!!,
+            call("POST", "/session/${seg(id)}/fork", dir(directory), buildJsonObject { messageID?.let { put("messageID", it) } })!!,
         )
 
     suspend fun summarize(id: String, directory: String?, providerID: String, modelID: String) {
-        call("POST", "/session/$id/summarize", dir(directory), buildJsonObject { put("providerID", providerID); put("modelID", modelID) }, limit = 15 * 60_000L)
+        call("POST", "/session/${seg(id)}/summarize", dir(directory), buildJsonObject { put("providerID", providerID); put("modelID", modelID) }, limit = 15 * 60_000L)
     }
 
-    suspend fun deleteMessage(id: String, directory: String?, messageID: String) { call("DELETE", "/session/$id/message/$messageID", dir(directory)) }
+    suspend fun deleteMessage(id: String, directory: String?, messageID: String) { call("DELETE", "/session/${seg(id)}/message/${seg(messageID)}", dir(directory)) }
 
-    suspend fun abort(id: String, directory: String?) { call("POST", "/session/$id/abort", dir(directory)) }
+    suspend fun abort(id: String, directory: String?) { call("POST", "/session/${seg(id)}/abort", dir(directory)) }
 
     suspend fun revert(id: String, directory: String?, messageID: String) {
-        call("POST", "/session/$id/revert", dir(directory), buildJsonObject { put("messageID", messageID) })
+        call("POST", "/session/${seg(id)}/revert", dir(directory), buildJsonObject { put("messageID", messageID) })
     }
 
-    suspend fun unrevert(id: String, directory: String?) { call("POST", "/session/$id/unrevert", dir(directory)) }
+    suspend fun unrevert(id: String, directory: String?) { call("POST", "/session/${seg(id)}/unrevert", dir(directory)) }
 
     suspend fun statuses(directory: String?): Map<String, JsonObject> =
         (call("GET", "/session/status", dir(directory)) as? JsonObject)?.mapNotNull { (k, v) -> (v as? JsonObject)?.let { k to it } }?.toMap().orEmpty()
 
     suspend fun messages(id: String, directory: String?, limit: Int = 300): List<MessageWithParts> =
-        parseMessages(call("GET", "/session/$id/message", dir(directory) + mapOf("limit" to limit.toString())) ?: JsonArray(emptyList()))
+        parseMessages(call("GET", "/session/${seg(id)}/message", dir(directory) + mapOf("limit" to limit.toString())) ?: JsonArray(emptyList()))
 
     suspend fun todos(id: String, directory: String?): JsonArray =
-        call("GET", "/session/$id/todo", dir(directory)) as? JsonArray ?: JsonArray(emptyList())
+        call("GET", "/session/${seg(id)}/todo", dir(directory)) as? JsonArray ?: JsonArray(emptyList())
 
     suspend fun diff(id: String, directory: String?): JsonArray =
-        call("GET", "/session/$id/diff", dir(directory)) as? JsonArray ?: JsonArray(emptyList())
+        call("GET", "/session/${seg(id)}/diff", dir(directory)) as? JsonArray ?: JsonArray(emptyList())
 
     /** [parts] are ready-made parts: text and files (images as data: URLs). */
     suspend fun promptAsync(
@@ -285,7 +288,7 @@ class OpenCodeApi(private val prefs: Prefs) {
         reload.withLock {
             if (!Graph.devices.isRemote) connectedProviders(directory)
             lastPrompt = System.currentTimeMillis()
-            call("POST", "/session/$id/prompt_async", dir(directory), body)
+            call("POST", "/session/${seg(id)}/prompt_async", dir(directory), body)
         }
     }
 
@@ -305,19 +308,19 @@ class OpenCodeApi(private val prefs: Prefs) {
         (call("GET", "/permission", dir(directory)) as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let(::parsePermission) }
 
     suspend fun replyPermission(requestId: String, directory: String?, reply: String) {
-        call("POST", "/permission/$requestId/reply", dir(directory), buildJsonObject { put("reply", reply) })
+        call("POST", "/permission/${seg(requestId)}/reply", dir(directory), buildJsonObject { put("reply", reply) })
     }
 
     suspend fun questions(directory: String?): List<QuestionReq> =
         (call("GET", "/question", dir(directory)) as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.let(::parseQuestion) }
 
     suspend fun replyQuestion(requestId: String, directory: String?, answers: List<List<String>>) {
-        call("POST", "/question/$requestId/reply", dir(directory), buildJsonObject {
+        call("POST", "/question/${seg(requestId)}/reply", dir(directory), buildJsonObject {
             putJsonArray("answers") { answers.forEach { a -> add(buildJsonArray { a.forEach { add(JsonPrimitive(it)) } }) } }
         })
     }
 
-    suspend fun rejectQuestion(requestId: String, directory: String?) { call("POST", "/question/$requestId/reject", dir(directory)) }
+    suspend fun rejectQuestion(requestId: String, directory: String?) { call("POST", "/question/${seg(requestId)}/reject", dir(directory)) }
 
     // ---------- providers and models ----------
 
@@ -335,15 +338,15 @@ class OpenCodeApi(private val prefs: Prefs) {
         )
 
     suspend fun setApiKey(providerId: String, key: String) {
-        call("PUT", "/auth/$providerId", body = buildJsonObject { put("type", "api"); put("key", key) })
+        call("PUT", "/auth/${seg(providerId)}", body = buildJsonObject { put("type", "api"); put("key", key) })
         runCatching { app.ocmobile.data.KeyHistory.remember(providerId, key) }
     }
 
-    suspend fun removeAuth(providerId: String) { call("DELETE", "/auth/$providerId") }
+    suspend fun removeAuth(providerId: String) { call("DELETE", "/auth/${seg(providerId)}") }
 
     /** Returns the sign-in link and a hint; method is an index from [providerAuthMethods]. */
     suspend fun oauthAuthorize(providerId: String, method: Int, inputs: Map<String, String> = emptyMap()): JsonObject =
-        call("POST", "/provider/$providerId/oauth/authorize", body = buildJsonObject {
+        call("POST", "/provider/${seg(providerId)}/oauth/authorize", body = buildJsonObject {
             put("method", method)
             if (inputs.isNotEmpty()) putJsonObject("inputs") { inputs.forEach { (k, v) -> put(k, v) } }
         }) as? JsonObject ?: JsonObject(emptyMap())
@@ -353,7 +356,7 @@ class OpenCodeApi(private val prefs: Prefs) {
 
     suspend fun oauthCallback(providerId: String, method: Int, code: String?) {
         val body = OcJson.encodeToString(JsonElement.serializer(), buildJsonObject { put("method", method); code?.let { put("code", it) } }).toRequestBody(jsonType)
-        val req = request("/provider/$providerId/oauth/callback").post(body).build()
+        val req = request("/provider/${seg(providerId)}/oauth/callback").post(body).build()
         longHttp.newCall(req).read(10 * 60_000L, hangUp = true) { r ->
             val text = withContext(Dispatchers.IO) { r.body.string() }
             if (!r.isSuccessful) throw ApiException(r.code, errorText(text, r.code))
@@ -420,8 +423,8 @@ class OpenCodeApi(private val prefs: Prefs) {
 
     suspend fun mcpStatus(): JsonObject = call("GET", "/mcp") as? JsonObject ?: JsonObject(emptyMap())
 
-    suspend fun mcpConnect(name: String) { call("POST", "/mcp/$name/connect") }
-    suspend fun mcpDisconnect(name: String) { call("POST", "/mcp/$name/disconnect") }
+    suspend fun mcpConnect(name: String) { call("POST", "/mcp/${seg(name)}/connect") }
+    suspend fun mcpDisconnect(name: String) { call("POST", "/mcp/${seg(name)}/disconnect") }
 
     suspend fun mcpAdd(name: String, config: JsonObject) {
         call("POST", "/mcp", body = buildJsonObject { put("name", name); put("config", config) })

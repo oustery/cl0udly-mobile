@@ -85,14 +85,22 @@ object BugReport {
 
     /** Removes the server password and anything that looks like keys and tokens from log lines. */
     private fun clean(lines: List<String>): List<String> {
-        val pass = runCatching { Graph.prefs.serverPassword }.getOrDefault("")
-        val secret = Regex("""(?i)(password|token|secret|api[_-]?key|authorization)(["'\s:=]+)\S+""")
-        val keyLike = Regex("""\b(sk|ghp|gho|ghu|github_pat|xox[abp])[-_][A-Za-z0-9_\-]{8,}""")
-        return lines.map { l ->
-            var s = if (pass.isNotEmpty()) l.replace(pass, "***") else l
-            s = secret.replace(s) { it.groupValues[1] + it.groupValues[2] + "***" }
-            keyLike.replace(s, "***")
-        }
+        val known = listOf(runCatching { Graph.prefs.serverPassword }.getOrDefault(""), runCatching { Graph.prefs.phoneToken }.getOrDefault(""))
+        return lines.map { scrub(it, known) }
+    }
+
+    private val secretWord = Regex("""(?i)(password|token|secret|api[_-]?key|authorization)(["'\s:=]+)\S+""")
+    private val keyLike = Regex("""\b(sk|ghp|gho|ghu|github_pat|xox[abp])[-_][A-Za-z0-9_\-]{8,}""")
+    /** The phone's own token and the preview key sit in the paths of the local bridge (/llm/<token>/, /preview/<key>/). */
+    private val bridgePath = Regex("""(/llm/|/preview/)[0-9a-f]{12,}""")
+
+    /** One log line with the [known] secrets, key-like strings and the bridge's paths masked. */
+    internal fun scrub(line: String, known: List<String>): String {
+        var s = line
+        for (k in known) if (k.isNotEmpty()) s = s.replace(k, "***")
+        s = secretWord.replace(s) { it.groupValues[1] + it.groupValues[2] + "***" }
+        s = keyLike.replace(s, "***")
+        return bridgePath.replace(s) { it.groupValues[1] + "***" }
     }
 
     fun open(ctx: Context, title: String, what: String, withLog: Boolean) = openIssue(ctx, title, body(what, withLog))

@@ -79,14 +79,10 @@ class EventHub(private val api: OpenCodeApi, private val runtime: RuntimeControl
                 connected.value = true
                 generation.value++
                 val src = r.body.source()
-                val data = StringBuilder()
+                val sse = SseData()
                 while (true) {
                     val line = src.readUtf8Line() ?: break
-                    if (line.isEmpty()) {
-                        if (data.isNotEmpty()) { dispatch(data.toString()); data.setLength(0) }
-                    } else if (line.startsWith("data:")) {
-                        data.append(line.removePrefix("data:").removePrefix(" "))
-                    }
+                    sse.line(line)?.let { dispatch(it) }
                 }
             }
         } finally { handle.dispose() }
@@ -99,5 +95,27 @@ class EventHub(private val api: OpenCodeApi, private val runtime: RuntimeControl
         val payload = o.obj("payload") ?: o
         val type = payload.str("type") ?: return
         events.emit(Event(o.str("directory"), type, payload.obj("properties") ?: JsonObject(emptyMap())))
+    }
+}
+
+/**
+ * Server-sent events: the `data:` lines of one event are joined with newlines (the SSE rule), and the event ends
+ * at an empty line. [line] returns the finished event's data, or null while it's still coming.
+ */
+internal class SseData {
+    private val data = StringBuilder()
+
+    fun line(line: String): String? {
+        if (line.isEmpty()) {
+            if (data.isEmpty()) return null
+            val done = data.toString()
+            data.setLength(0)
+            return done
+        }
+        if (line.startsWith("data:")) {
+            if (data.isNotEmpty()) data.append('\n')
+            data.append(line.removePrefix("data:").removePrefix(" "))
+        }
+        return null
     }
 }
