@@ -123,7 +123,7 @@ internal fun SiteCard(f: File, sessionId: String?, ready: Boolean) {
     val weak = remember { (ctx.getSystemService(android.app.ActivityManager::class.java))?.let { it.isLowRamDevice || it.memoryClass < 192 } ?: false }
     var menu by remember { mutableStateOf(false) }
     val guest = remember(f.path) { "/" + f.relativeTo(Graph.paths.rootfs).path }
-    val open = { NavMemory.nav?.push(Route.Preview(PhoneBridge.previewUrl(guest), sessionId)); Unit }
+    val open = { NavMemory.nav.push(Route.Preview(PhoneBridge.previewUrl(guest), sessionId)); Unit }
     val game by produceState(false, f.path, stamp) { value = withContext(Dispatchers.IO) { runCatching { f.length() < 3_000_000 && isGame(f.readText()) }.getOrDefault(false) } }
     Column(
         Modifier.widthIn(max = 420.dp).fillMaxWidth().clip(shape).background(c.surface)

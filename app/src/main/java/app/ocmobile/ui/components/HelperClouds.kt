@@ -286,7 +286,6 @@ fun HelperHost() {
                 if (motion) t.animateTo(0f, tween(180, easing = FastOutSlowInEasing))
                 HelperView.callId = null; HelperView.sessionId = null
             }
-            Unit
         }
     }
     BackHandler { close() }

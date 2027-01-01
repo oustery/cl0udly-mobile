@@ -57,7 +57,7 @@ object Chess {
                 else -> { board[sq] = pieceOf(ch); sq++ }
             }
             black = f.getOrNull(1) == "b"
-            castling = f.getOrNull(2).orEmpty().sumOf { when (it) { 'K' -> 1; 'Q' -> 2; 'k' -> 4; 'q' -> 8; else -> 0 }.toInt() }
+            castling = f.getOrNull(2).orEmpty().sumOf { when (it) { 'K' -> 1; 'Q' -> 2; 'k' -> 4; 'q' -> 8; else -> 0 } }
             ep = square(f.getOrNull(3).orEmpty())
             halfmove = f.getOrNull(4)?.toIntOrNull() ?: 0
             fullmove = f.getOrNull(5)?.toIntOrNull() ?: 1

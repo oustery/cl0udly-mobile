@@ -119,7 +119,7 @@ fun ArtifactsScreen(nav: Nav, onMenu: () -> Unit) {
                     val diff = if ((s.summary?.long("files") ?: 0L) > 0) runCatching { Graph.api.diff(s.id, s.directory) }.getOrNull().orEmpty().mapNotNull { it as? JsonObject }.map { f ->
                         (f.str("file") ?: "?").let { file ->
                             Artifact(file, s.displayTitle, s.time.updated, f.long("additions") ?: 0, f.long("deletions") ?: 0, f.str("after"), f.str("patch"),
-                                path = if (file.startsWith("/")) file else (s.directory?.trimEnd('/') ?: "") + "/" + file, sessionId = s.id, dir = s.directory)
+                                path = if (file.startsWith("/")) file else s.directory.trimEnd('/') + "/" + file, sessionId = s.id, dir = s.directory)
                         }
                     } else emptyList()
                     diff.ifEmpty { runCatching { fromTools(s, Graph.api.messages(s.id, s.directory, 300)) }.getOrDefault(emptyList()) }

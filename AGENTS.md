@@ -162,3 +162,10 @@ cp app/build/outputs/apk/release/app-release.apk armv7.apk
 - **Ответы прокси провайдеров** (`ToolCallFix.forward`): не-потоковые ответы копируются без буферизации целиком.
 - **SSE** (`SseData` в `EventHub.kt`): строки `data:` одного события соединяются через `\n` по правилу SSE.
 - **Не сделано, ждёт решения:** адрес провайдеров без схемы (`CustomProviders.normalize`) по умолчанию `http://`; публичный DNS-fallback; секреты в Auto Backup (`oc.xml`); доступ виджетов в сеть; лимиты размеров ответов.
+
+### Сбой сборки релиза: что делать
+- Сборка `release / apk` может упасть без внятной причины в `:app:packageRelease` (`IncrementalSplitterRunnable`). Так случилось с `v0.0.5-beta-5`; повтор той же сборки прошёл, код не менялся. Значит, сбой окружения, а не код.
+- **Не перезапускать `Auto release`:** он снова вычислит следующий тег и сделает ещё один bump версии.
+- Перезапускать только `release.yml` вручную с уже созданным тегом: `gh workflow run release.yml -f tag=v0.0.5-beta-5`.
+- Логи джобов из песочницы недоступны (blob-хранилище заблокировано), смотреть их в веб-интерфейсе GitHub.
+- Предупреждения компилятора исправлены точечно (лишние `!!`, `?.`, `Unit`, `Locale(String)` → `forLanguageTag`). Не тронуты: устаревший `LocalClipboardManager` и `rememberTransformableState` (нужна смена API), `extractNativeLibs` в манифесте (влияет на запуск proot), `SettingsScreen` `t?.stop()` (нельзя проверить без компилятора).

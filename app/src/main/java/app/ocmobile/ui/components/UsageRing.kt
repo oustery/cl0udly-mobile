@@ -375,7 +375,6 @@ private fun ContextBlock(chat: Chat?, ctx: ContextInfo?) {
         ctx == null -> { Label("Counting…", size = 14.sp, color = c.textDim); return }
         ctx.window <= 0 -> { Label("This model doesn't report its window size.", size = 14.sp, color = c.textDim); return }
     }
-    ctx!!
     // slices in order: used, free, auto-compaction headroom (at the end, like in Claude Code)
     val shares = ctx.parts.filter { it.tokens > 0 }.map { it.key to it.tokens } + listOf("free" to ctx.free, "buffer" to ctx.buffer)
     val cells = ArrayList<String>(100)

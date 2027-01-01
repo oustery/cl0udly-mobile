@@ -50,14 +50,14 @@ object GitHub {
     private fun post(url: String, form: Map<String, String>): JsonObject {
         val body = FormBody.Builder().apply { form.forEach { (k, v) -> add(k, v) } }.build()
         val req = Request.Builder().url(url).post(body).header("Accept", "application/json").build()
-        http.newCall(req).execute().use { r -> return json.parseToJsonElement(r.body?.string().orEmpty()).jsonObject }
+        http.newCall(req).execute().use { r -> return json.parseToJsonElement(r.body.string()).jsonObject }
     }
 
     private fun user(token: String): JsonObject {
         val req = Request.Builder().url("https://api.github.com/user").header("Authorization", "Bearer $token").header("Accept", "application/vnd.github+json").build() // i18n-ignore
         http.newCall(req).execute().use { r ->
             if (!r.isSuccessful) error("GitHub said ${r.code}")
-            return json.parseToJsonElement(r.body?.string().orEmpty()).jsonObject
+            return json.parseToJsonElement(r.body.string()).jsonObject
         }
     }
 
